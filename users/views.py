@@ -6,6 +6,8 @@ from rest_framework.permissions import IsAuthenticated
 
 from .serializers import UserRegistrationSerializer, UserLoginSerializer, UserProfileSerializer, ChangePasswordSerializer
 
+from .permissions import IsSeller, IsCustomer
+
 
 class UserRegistrationView(APIView):
 
@@ -141,3 +143,25 @@ class ChangePasswordView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+
+
+class SellerDashboardView(APIView):
+
+    permission_classes = [IsSeller]
+
+    def get(self, request):
+
+        return Response({
+            'message': 'Welcome to Seller Dashboard!'
+        })
+
+
+class CustomerDashboardView(APIView):
+
+    permission_classes = [IsCustomer]
+
+    def get(self, request):
+
+        return Response({
+            'message': 'Welcome to Customer Dashboard!'
+        })
