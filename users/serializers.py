@@ -68,17 +68,19 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-
         password = validated_data.pop('password')
 
+        if not validated_data.get('email'):
+            validated_data['email'] = None
+
+        if not validated_data.get('username'):
+            validated_data['username'] = None
+
         user = User(**validated_data)
-
         user.set_password(password)
-
         user.save()
 
         return user
-
 
 
 class UserLoginSerializer(serializers.Serializer):

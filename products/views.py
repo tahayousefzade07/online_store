@@ -3,12 +3,12 @@ from django.shortcuts import get_object_or_404
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 
 from users.permissions import IsSeller
 
-from .models import Product
-from .serializers import ProductSerializer
+from .models import Product, Category
+from .serializers import ProductSerializer, CategorySerializer
 
 
 class ProductListCreateView(APIView):
@@ -24,6 +24,14 @@ class ProductListCreateView(APIView):
 
     def get(self, request):
         products = Product.objects.filter(is_active=True)
+
+        search = request.query_params.get('search')
+
+        if search:
+            products = products.filter(
+                Q(title__icontains=search) |
+                Q(description__icontains=search)
+            )
 
         serializer = ProductSerializer(
             products,
@@ -125,5 +133,79 @@ class ProductDetailView(APIView):
         )
 
         product.delete()
+
+        return Response(status=204)
+
+
+
+class CategoryListView(APIView):
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            permission_classes = [IsAdminUser]
+        else:
+            permission_classes = [AllowAny]
+
+        return [permission() for permission in permission_classes]
+
+    def get(self, request):
+        categories = Category.objects.filter(parent__isnull=True)
+        serializer = CategorySerializer(categories, many=True)
+        return Response(serializer.data)
+
+    def post(self, request):
+        serializer = CategorySerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=201)
+
+        return Response(serializer.errors, status=400)
+
+
+class CategoryDetailView(APIView):
+
+    permission_classes = [IsAdminUser]
+
+    def get_object(self, pk):
+        return get_object_or_404(Category, pk=pk)
+
+    def get(self, request, pk):
+        category = self.get_object(pk)
+        serializer = CategorySerializer(category)
+        return Response(serializer.data)
+
+    def put(self, request, pk):
+        category = self.get_object(pk)
+
+        serializer = CategorySerializer(
+            category,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+
+        return Response(serializer.errors, status=400)
+
+    def patch(self, request, pk):
+        category = self.get_object(pk)
+
+        serializer = CategorySerializer(
+            category,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+
+        return Response(serializer.errors, status=400)
+
+    def delete(self, request, pk):
+        category = self.get_object(pk)
+        category.delete()
 
         return Response(status=204)
