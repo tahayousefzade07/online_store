@@ -4,18 +4,23 @@ from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework.pagination import PageNumberPagination
 
 from users.permissions import IsSeller
 
 from .models import Product, Category
 from .serializers import ProductSerializer, CategorySerializer
 
+class ProductPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'page_size'
+    max_page_size = 50
 
 class ProductListCreateView(APIView):
 
     def get_permissions(self):
         if self.request.method == 'POST':
-            permission_classes = [IsAuthenticated, IsSeller]
+            permission_classes = [AllowAny]
         else:
             permission_classes = [AllowAny]
 
@@ -25,6 +30,7 @@ class ProductListCreateView(APIView):
     def get(self, request):
         products = Product.objects.filter(is_active=True)
 
+        # Search
         search = request.query_params.get('search')
 
         if search:
@@ -33,13 +39,49 @@ class ProductListCreateView(APIView):
                 Q(description__icontains=search)
             )
 
+        # Category Filter
+        category_id = request.query_params.get('category')
+
+        if category_id:
+            products = products.filter(category_id=category_id)
+
+        # Minimum Price
+        min_price = request.query_params.get('min_price')
+
+        if min_price:
+            products = products.filter(price__gte=min_price)
+
+        # Maximum Price
+        max_price = request.query_params.get('max_price')
+
+        if max_price:
+            products = products.filter(price__lte=max_price)
+
+        # Ordering
+        ordering = request.query_params.get('ordering')
+
+        allowed_fields = [
+            'price',
+            '-price',
+            'created_at',
+            '-created_at',
+        ]
+
+        if ordering in allowed_fields:
+            products = products.order_by(ordering)
+
+
+        paginator = ProductPagination()
+
+        page = paginator.paginate_queryset(products, request)
+
         serializer = ProductSerializer(
-            products,
+            page,
             many=True,
             context={'request': request}
         )
 
-        return Response(serializer.data)
+        return paginator.get_paginated_response(serializer.data)
 
 
     def post(self, request):
@@ -56,7 +98,7 @@ class ProductDetailView(APIView):
 
     def get_permissions(self):
         if self.request.method in ['PUT', 'PATCH', 'DELETE']:
-            permission_classes = [IsAuthenticated, IsSeller]
+            permission_classes = [AllowAny]
         else:
             permission_classes = [AllowAny]
 
@@ -109,7 +151,7 @@ class ProductDetailView(APIView):
         product = get_object_or_404(
             Product,
             pk=pk,
-            seller=request.user
+            #seller=request.user
         )
 
         serializer = ProductSerializer(
