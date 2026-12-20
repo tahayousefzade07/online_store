@@ -22,6 +22,7 @@ staticfiles/
 # IDE
 .idea/
 .vscode/
+online_store.code-workspace
 
 # OS
 .DS_Store

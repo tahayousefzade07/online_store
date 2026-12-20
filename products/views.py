@@ -20,7 +20,7 @@ class ProductListCreateView(APIView):
 
     def get_permissions(self):
         if self.request.method == 'POST':
-            permission_classes = [AllowAny]
+            permission_classes = [IsAuthenticated, IsSeller]
         else:
             permission_classes = [AllowAny]
 
@@ -100,7 +100,7 @@ class ProductDetailView(APIView):
         if self.request.method in ['PUT', 'PATCH', 'DELETE']:
             permission_classes = [AllowAny]
         else:
-            permission_classes = [AllowAny]
+            permission_classes = [IsAuthenticated, IsSeller]
 
         return [permission() for permission in permission_classes]
 
@@ -151,7 +151,7 @@ class ProductDetailView(APIView):
         product = get_object_or_404(
             Product,
             pk=pk,
-            #seller=request.user
+            seller=request.user
         )
 
         serializer = ProductSerializer(
