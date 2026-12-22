@@ -48,7 +48,7 @@ class CartView(APIView):
         if not created:
             CartItem.objects.filter(id=item.id).update(
                 quantity=F('quantity') + quantity,
-                update_at=timezone.now()
+                updated_at=timezone.now()
             )
 
         output_serializer = CartSerializer(cart)

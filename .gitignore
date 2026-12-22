@@ -12,6 +12,7 @@ env/
 # Django
 db.sqlite3
 online_store_electronics_seeded.sqlite3
+online_store_with_demo_customers_and_carts.sqlite3
 media/
 staticfiles/
 
