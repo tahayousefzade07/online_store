@@ -7,10 +7,10 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from products.models import Product
-from users.permissions import IsCustomer
+from users.permissions import IsCustomer, IsSeller
 from cart.models import Cart
 from .models import Order, OrderItem
-from .serializers import OrderSerializer
+from .serializers import OrderSerializer, SellerOrderSerializer, SellerOrderStatusSerializer
 
 
 class OrderCreateView(APIView):
@@ -179,3 +179,60 @@ class OrderCancelView(APIView):
 
         serializer = OrderSerializer(order)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class SellerOrderListView(APIView):
+    permission_classes = [IsAuthenticated, IsSeller]
+
+    def get(self, request):
+        orders = Order.objects.filter(
+            items__product__seller=request.user
+        ).distinct().prefetch_related('items').order_by('-created_at')
+
+        serializer = SellerOrderSerializer(
+            orders,
+            many=True,
+            context={'request': request}
+        )
+
+        return Response(serializer.data)
+
+
+class SellerOrderStatusUpdateView(APIView):
+    permission_classes = [IsAuthenticated, IsSeller]
+
+    @transaction.atomic
+    def patch(self, request, order_id):
+        serializer = SellerOrderStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        order = Order.objects.select_for_update().filter(
+            id=order_id,
+            items__product__seller=request.user
+        ).first()
+
+        if order is None:
+            return Response(
+                {'detail': 'Order not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        new_status = serializer.validated_data['status']
+
+        allowed_transitions = {
+            Order.Status.PAID: Order.Status.PROCESSING,
+            Order.Status.PROCESSING: Order.Status.SHIPPED,
+            Order.Status.SHIPPED: Order.Status.DELIVERED,
+        }
+
+        if allowed_transitions.get(order.status) != new_status:
+            return Response(
+                {'detail': 'Invalid status transition.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        order.status = new_status
+        order.save()
+
+        output_serializer = OrderSerializer(order)
+        return Response(output_serializer.data)
