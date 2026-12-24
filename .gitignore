@@ -31,3 +31,6 @@ Thumbs.db
 
 # Local Settings
 **/local_settings.py
+
+# Postman
+.postman/
